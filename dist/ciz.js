@@ -123,6 +123,79 @@ function rozet(g   , x        , y        , m        , renk        , z        ) {
   g.fillStyle = renk; g.beginPath(); g.arc(0, 0, 16, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
   yazi(g, m, 0, 1, 17, '#fff'); g.restore();
 }
+const merkezRozet = { x: 0, y: 0, w: 0, h: 0, aktif: false };
+function merkezRozetCiz(g   , cx        , cy        , m        , renk        , z        ) {
+  const s = 1 + Math.sin(z * 4) * 0.04;
+  g.font = 'bold 22px system-ui, sans-serif';
+  const w = Math.max(118, g.measureText(m).width + 28), h = 42;
+  merkezRozet.x = cx - w / 2; merkezRozet.y = cy - h / 2; merkezRozet.w = w; merkezRozet.h = h; merkezRozet.aktif = true;
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  g.fillStyle = 'rgba(0,0,0,0.32)'; rrect(g, -w / 2 + 2, -h / 2 + 4, w, h, 21); g.fill();
+  g.fillStyle = renk; rrect(g, -w / 2, -h / 2, w, h, 21); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 3.5; g.stroke();
+  yazi(g, m, 0, 1, 22, '#fff'); g.restore();
+}
+function uyariHap(g   , cx        , cy        , m        , renk        , z        ) {
+  const a = 0.85 + Math.sin(z * 5) * 0.15;
+  g.font = 'bold 15px system-ui, sans-serif';
+  const w = g.measureText(m).width + 18, h = 26;
+  g.save(); g.globalAlpha = a;
+  g.fillStyle = renk; rrect(g, cx - w / 2, cy - h / 2, w, h, 13); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+  yazi(g, m, cx, cy + 1, 15, '#fff'); g.restore();
+}
+function yapiMerkez(s      ) { const T = YAPILAR[s.tip]; return { x: (s.x + T.w / 2) * K, y: (s.y + T.h / 2) * K }; }
+function akisCizgi(g   , ax        , ay        , bx        , by        , renk        , z        , adet = 3, cap = 5.5) {
+  g.save();
+  g.strokeStyle = renk; g.globalAlpha = 0.32; g.lineWidth = 3; g.setLineDash([7, 7]);
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]);
+  g.globalAlpha = 0.92;
+  for (let i = 0; i < adet; i++) {
+    const f = (z * 0.55 + i / adet) % 1;
+    const px = ax + (bx - ax) * f, py = ay + (by - ay) * f - Math.sin(f * Math.PI) * 14;
+    g.fillStyle = renk; g.beginPath(); g.arc(px, py, cap, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(px - cap * 0.28, py - cap * 0.28, cap * 0.35, 0, 7); g.fill();
+  }
+  g.restore();
+}
+function akislarCiz(g   , d       , z        ) {
+  const m = d.yapilar.find(s => s.tip === 'merkez'); if (!m) return;
+  const mp = yapiMerkez(m);
+  // Buz kaynağı vurgusu (eritici görevi aktifken)
+  if (d.gorev === 0 && d.acilis?.insa && O.sayi(d, 'eritici') === 0) {
+    for (const b of BUZLAR) {
+      if (b.y < BOLGE2_Y && !d.bolge2) continue;
+      const bx = (b.x + 1) * K, by = (b.y + 1) * K, r = K * (0.95 + Math.sin(z * 4) * 0.08);
+      g.save(); g.strokeStyle = `rgba(120,230,255,${0.55 + Math.sin(z * 4) * 0.35})`; g.lineWidth = 4;
+      g.beginPath(); g.arc(bx, by, r, 0, 7); g.stroke(); g.restore();
+      uyariHap(g, bx, b.y * K - 14, '💧 Buz kaynağı', 'rgba(26,118,148,0.92)', z);
+    }
+  }
+  // Su akışı: çalışan eritici → merkez → büyüyen tarlalar
+  let suAkiyor = false;
+  for (const s of d.yapilar) {
+    if (s.tip === 'eritici' && O.hazirYapi(s) && !s.durdu && d.su < O.suKap(d)) {
+      const sp = yapiMerkez(s); akisCizgi(g, sp.x, sp.y, mp.x, mp.y, '#58cfff', z, 3, 5.5); suAkiyor = true;
+    }
+  }
+  if (suAkiyor) {
+    for (const t of O.tarlalar(d)) if (O.hazirYapi(t) && t.urun && !O.hazir(t) && !t.durdu) {
+      const tp = yapiMerkez(t); akisCizgi(g, mp.x, mp.y, tp.x, tp.y, '#58cfff', z + 0.3, 2, 4.5);
+    }
+  }
+  // Enerji akışı: gündüz paneller → merkez → çalışan eritici/işleme/ar-ge
+  if (O.panelUretim(d) > 0.05) {
+    for (const s of d.yapilar) if (s.tip === 'panel' && O.hazirYapi(s)) {
+      const sp = yapiMerkez(s); akisCizgi(g, sp.x, sp.y, mp.x, mp.y, '#ffe055', z * 1.15, 3, 5);
+    }
+    for (const s of d.yapilar) {
+      if (!O.hazirYapi(s) || s.durdu) continue;
+      if ((s.tip === 'eritici' && d.su < O.suKap(d)) || (s.tip === 'isleme' && s.is?.calisiyor) || (s.tip === 'arge' && d.arge.proje)) {
+        const sp = yapiMerkez(s); akisCizgi(g, mp.x, mp.y, sp.x, sp.y, '#ffe055', z * 1.15 + 0.4, 2, 4.5);
+      }
+    }
+  }
+}
 function cubuk(g   , x        , y        , w        , p        , renk        ) {
   g.fillStyle = 'rgba(0,0,0,0.45)'; rrect(g, x, y, w, 9, 4.5); g.fill();
   g.fillStyle = renk; rrect(g, x + 1, y + 1, (w - 2) * Math.max(0, Math.min(1, p)), 7, 3.5); g.fill();
@@ -267,11 +340,17 @@ function yapiCiz(g   , d       , s      , z        ) {
   if (s.tip === 'merkez') {
     gemiX = cx + w * 0.3; gemiY = y + 10;
     const n = d.kontratlar.filter(k => O.teslimTamam(d, k)).length;
-    if (n) rozet(g, x + w - 14, tepe + 16, String(n), '#3fae5a', z); else if (d.kontratlar.some(k => k.acil)) rozet(g, x + w - 14, tepe + 16, '!', '#d8452f', z);
+    if (n) merkezRozetCiz(g, cx, tepe + 6, `📋 ${n} hazır`, '#3fae5a', z);
+    else if (d.kontratlar.some(k => k.acil)) merkezRozetCiz(g, cx, tepe + 6, '! Acil', '#d8452f', z);
     if (d.merkezYuk > 0) { const hh = MERKEZ_SV[d.merkezSv + 1]; if (hh) cubuk(g, x + 20, by + 4, w - 40, 1 - d.merkezYuk / hh.sure, '#ffd35c'); }
   }
   if (s.tip === 'panel' && d.panelToz && d.firtina.durum !== 'aktif') rozet(g, cx, tepe + 8, '🧹', '#d8a12f', z);
-  if (s.durdu && DURDU_IKON[s.durdu]) rozet(g, x + 14, O.tarlaMi(s) ? y + 16 : tepe + 16, DURDU_IKON[s.durdu], '#d8452f', z);
+  if (s.durdu && DURDU_IKON[s.durdu]) {
+    rozet(g, x + 14, O.tarlaMi(s) ? y + 16 : tepe + 16, DURDU_IKON[s.durdu], '#d8452f', z);
+    if (s.durdu === 'enerji' && !O.tarlaMi(s)) uyariHap(g, cx, tepe - 14, '⚡ Enerji yetmiyor', '#c8452f', z);
+  }
+  if (O.tarlaMi(s) && s.urun && !O.hazir(s) && !s.durdu && d.su < O.suKap(d) * 0.3)
+    uyariHap(g, cx, y - 14, '💧 Su azalıyor', '#1e78a8', z);
   if (!O.tarlaMi(s) && s.tip !== 'panel' && s.tip !== 'depo' && s.tip !== 'batarya')
     etiket(g, cx, by + (s.tip === 'merkez' || s.tip === 'isleme' || s.tip === 'arge' ? 14 : 6), s.tip === 'merkez' ? `Merkez Sv${d.merkezSv}` : T.ad);
   if (secim.yapi === s.id) { g.strokeStyle = '#fff7c2'; g.lineWidth = 3; rrect(g, x + 2, y + 2, w - 4, h - 4, 10); g.stroke(); }
@@ -294,7 +373,8 @@ function kilitCiz(g   , d       , z        ) {
   g.fillStyle = '#f2e6cf'; rrect(g, x - 110, y - 128, 220, 70, 10); g.fill(); g.strokeStyle = '#7a5a3a'; g.lineWidth = 4; g.stroke();
   yazi(g, '2. bölge: zehirli toprak', x, y - 108, 17, '#5a3a1e');
   const tf = d.terraform;
-  if (tf.calisiyor) cubuk(g, x - 80, y - 84, 160, 1 - tf.kalan / TERRAFORM[tf.adim].sure, '#5fbf6a');
+  if (d.acilis && !d.acilis.bolge2) yazi(g, 'İleride açılır', x, y - 80, 15, '#7a6a54');
+  else if (tf.calisiyor) cubuk(g, x - 80, y - 84, 160, 1 - tf.kalan / TERRAFORM[tf.adim].sure, '#5fbf6a');
   else { yazi(g, `Dünyalaştır ${tf.adim}/${TERRAFORM.length}`, x, y - 80, 16, '#2f7d6d'); rozet(g, x + 108, y - 126, '!', '#2f9d8a', z); }
 }
 
@@ -353,8 +433,10 @@ export function ciz(g   , d       , W        , H        , dpr        , z        
   g.setTransform(o, 0, 0, o, (-kam.x + sx) * o, (-kam.y + sy) * o);
   g.drawImage(zemin , 0, 0, DUNYA.w, DUNYA.h);
   kilitCiz(g, d, z);
+  merkezRozet.aktif = false;
   // y'ye göre (alt kenar) sıralı yapılar
   [...d.yapilar].sort((a, b) => (a.y + YAPILAR[a.tip].h) - (b.y + YAPILAR[b.tip].h)).forEach(s => yapiCiz(g, d, s, z));
+  akislarCiz(g, d, z);
   if (yerAktif()) hayaletCiz(g, d);
   // gemi kalkışı (Merkez'den)
   if (gemi >= 0) {
@@ -392,9 +474,11 @@ export function ciz(g   , d       , W        , H        , dpr        , z        
 }
 
 // ---------- vuruş testi ----------
-                                                                                                              
+                                                                                                                                        
 export const karo = (wx        , wy        ) => ({ x: Math.floor(wx / K), y: Math.floor(wy / K) });
 export function vurus(d       , wx        , wy        )        {
+  if (merkezRozet.aktif && wx >= merkezRozet.x - 14 && wx <= merkezRozet.x + merkezRozet.w + 14 && wy >= merkezRozet.y - 14 && wy <= merkezRozet.y + merkezRozet.h + 14)
+    return { tur: 'kontratRozet' };
   const { x, y } = karo(wx, wy);
   if (x < 0 || y < 0 || x >= GENIS || y >= YUKS) return null;
   const s = O.yapiKaroda(d, x, y); if (s) return { tur: 'yapi', s };

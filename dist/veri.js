@@ -10,7 +10,7 @@ export const GENIS = 16, YUKS = 28;  // karo
 export const BOLGE2_Y = 10;          // y < 10 → 2. bölge (dünyalaştırılana dek kilitli)
 export const BUZLAR = [ { x: 11, y: 14 }, { x: 1, y: 12 }, { x: 3, y: 4 } ]; // her biri 2×2 buz kaynağı
 export const BASLANGIC = {
-  kredi: 400, borc: 5000, su: 20, enerji: 30,
+  kredi: 400, borc: 5000, su: 12, enerji: 12,
   tohum: { misir: 4, pamuk: 3, bezelye: 3 }                          ,
   merkez: { x: 6, y: 18 },
   tarlalar: [ { x: 3, y: 23 }, { x: 6, y: 23 } ],
@@ -94,7 +94,7 @@ export const MERKEZ_SV = [
 
 // ---------- akışlar (sn başına) ----------
 export const AKIS = {
-  reaktor: 0.12,          // Merkez sabit enerji üretimi
+  reaktor: 0.10,          // Merkez sabit enerji üretimi (net 0.06 — eriticiye tek başına yetmez)
   merkezTuketim: 0.04,    // Merkez sabit enerji tüketimi
   panel: 0.5,             // tepe gün ışığında panel başına
   eriticiSu: 0.4, eriticiEnerji: 0.25,

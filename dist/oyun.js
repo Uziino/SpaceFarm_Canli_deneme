@@ -23,6 +23,9 @@ import {
                                                                                                                              
                                                               
  
+                         
+                                                                                   
+ 
                         
                                         
                                                                                                               
@@ -34,7 +37,7 @@ import {
                                 
                                                                                                    
                                                                                   
-                                                                                          
+                                                                                                          
  
 
 // Arayüze giden anlık olaylar (kaydedilmez)
@@ -72,17 +75,21 @@ export function yeniDurum()        {
     pazar: {},
     firtina: { durum: 'yok', kalan: 0, sonraki: FIRTINA.ilk }, panelToz: false,
     terraform: { adim: 0, kalan: 0, calisiyor: false }, bolge2: false,
-    fonSol: 0, klimaks: false, klimaksGoruldu: false, gorev: 0, kayit: Date.now(),
+    fonSol: 0, klimaks: false, klimaksGoruldu: false, gorev: 0,
+    acilis: { hasat: false, insa: false, banka: false, firtina: false, bolge2: false }, kayit: Date.now(),
   };
   yapiYap(d, 'merkez', BASLANGIC.merkez.x, BASLANGIC.merkez.y, 0);
   for (const p of BASLANGIC.tarlalar) yapiYap(d, 'tarla', p.x, p.y, 0);
-  // ilk pano: öğretici kolay kontratlar
+  // ilk pano: öğretici kolay kontratlar (işleme istasyonu olmadan teslim edilebilir)
   d.kontratlar.push(kontratYap(d, 'koloni', { misir: 4 }, 'para', false));
-  d.kontratlar.push(kontratYap(d, 'dunya', { lif: 1 }, 'itibar', false));
+  d.kontratlar.push(kontratYap(d, 'dunya', { pamuk: 3 }, 'itibar', false));
   d.kontratlar.push(kontratYap(d, 'koloni', { bezelye: 3, misir: 3 }, 'tohum', false));
   return d;
 }
 
+export function herSeyAcik(d       ) {
+  d.acilis = { hasat: true, insa: true, banka: true, firtina: true, bolge2: true };
+}
 // ---------- yardımcılar ----------
 export const ad = (k        ) => URUNLER[k]?.ad ?? MAMULLER[k]?.ad ?? k;
 export const deger = (k        ) => URUNLER[k]?.deger ?? MAMULLER[k]?.deger ?? 0;
@@ -209,11 +216,12 @@ export function hasat(d       , id        , sessiz = false)          {
   const t = tarlaHazir(d, id);
   if (!t || !hazir(t)) return false;
   const u = URUNLER[t.urun ];
-  if (siloBos(d) < u.verim) { if (!sessiz) mesaj('Silo dolu! Sat, teslim et ya da silo kur.', 'kotu'); t.durdu = 'silo'; return false; }
+  if (siloBos(d) < u.verim) { if (!sessiz) mesaj('Silo dolu! Silodan ürün/tohum sat ya da kontrata teslim et.', 'kotu'); t.durdu = 'silo'; return false; }
   const ayir = Math.min(u.verim, Math.round(u.verim * d.tohumAyir));
   if (u.verim - ayir > 0) depoEkle(d, t.urun , u.verim - ayir);
   if (ayir > 0) d.tohum[t.urun ] = (d.tohum[t.urun ] || 0) + ayir;
   olaylar.push({ tur: 'hasat', tarla: t.id, urun: t.urun , adet: u.verim });
+  if (d.acilis && !d.acilis.hasat) d.acilis.hasat = true;
   t.urun = null; t.ilerleme = 0; t.otoBekle = 0; if (t.durdu === 'silo') t.durdu = '';
   return true;
 }
@@ -274,6 +282,13 @@ export function satisFiyat(d       , k        ) {
   const oran = MAMULLER[k] ? PAZAR.mamulOran : PAZAR.hamOran;
   const doy = Math.max(PAZAR.taban, 1 - PAZAR.dusus * (d.pazar[k] || 0));
   return Math.max(1, Math.round(deger(k) * oran * doy));
+}
+export const tohumSatisFiyat = (_d       , urun        ) => Math.max(1, Math.floor((URUNLER[urun]?.deger ?? 4) * 0.3));
+export function tohumSat(d       , urun        , n = 1)          {
+  if ((d.tohum[urun] || 0) < n || n < 1 || !URUNLER[urun]) return false;
+  d.kredi += tohumSatisFiyat(d, urun) * n;
+  d.tohum[urun] -= n; if (d.tohum[urun] <= 0) delete d.tohum[urun];
+  return true;
 }
 export function sat(d       , k        , n = 1)          {
   if ((d.depo[k] || 0) < n) return false;
@@ -347,6 +362,7 @@ export function teslimEt(d       , id        )          {
   d.kredi += k.kredi; itibarDegis(d, k.sinif, k.itibar);
   d.kontratlar.splice(i, 1);
   olaylar.push({ tur: 'teslim', sinif: k.sinif, odul: k.kredi });
+  if (d.acilis && !d.acilis.banka) { d.acilis.banka = true; mesaj(`Banka sekmesi açıldı. ${BANKACI} Sol ${d.sol} sonunda taksit bekliyor.`, 'bilgi'); }
   if (k.tohum) { for (const [u, n] of Object.entries(k.tohum)) d.tohum[u] = (d.tohum[u] || 0) + n; mesaj('Tohum ödülü: ' + listele(k.tohum), 'iyi'); }
   if (k.ipucu && !d.ipucu.includes(k.ipucu)) { d.ipucu.push(k.ipucu); mesaj(`Tarif ipucu: ${ARGE[k.ipucu].ad} artık %${IPUCU_INDIRIM * 100} ucuz.`, 'iyi'); }
   if (k.kelime && d.dil.length < VELLARI_KELIME.length) {
@@ -388,24 +404,48 @@ function kontratMetni(d       , sinif       , acil         ) {
   const bilinen = (w        ) => d.dil.includes(w) ? `<b>${VELLARI_ANLAM[w] ?? w}</b>` : `<i>${w}</i>`;
   return `“${bilinen('zhaa')} ${bilinen('krit')} vo ${bilinen('ommu')} tal ruun!”`;
 }
+/** Tarif oyuncunun mevcut yapıları, tarifleri ve açık bölgeleriyle üretilebilir mi? */
+export function tarifUretilebilir(d       , tarif        , ziyaret = new Set        ())          {
+  if (sayiHazir(d, 'isleme') <= 0) return false;
+  if (!d.tarifler.includes(tarif) || ziyaret.has(tarif)) return false;
+  ziyaret.add(tarif);
+  const tf = TARIFLER[tarif]; if (!tf) return false;
+  return Object.keys(tf.girdi).every(g => {
+    if (URUNLER[g]) return urunAcik(d, g);
+    if (MAMULLER[g]) {
+      const alt = Object.keys(TARIFLER).find(k => TARIFLER[k].cikti === g);
+      return !!alt && tarifUretilebilir(d, alt, ziyaret);
+    }
+    return false;
+  });
+}
 export function kontratUret(d       , acilZorla = false)          {
   const agirlik = (Object.keys(SINIFLAR)           ).flatMap(s => Array(SINIFLAR[s].agirlik).fill(s)           );
   const sinif        = acilZorla ? 'koloni' : sec(agirlik);
   const kad = itibarKademe(d, sinif);
   const ham = Object.keys(URUNLER).filter(k => urunAcik(d, k));
-  const mamul = d.tarifler.map(t => TARIFLER[t].cikti);
+  const mamul = d.tarifler.filter(t => tarifUretilebilir(d, t)).map(t => TARIFLER[t].cikti);
   const istek                         = {};
   const ekle = (k        , n        ) => { istek[k] = (istek[k] || 0) + n; };
   let buyuk = false;
   if (sinif === 'koloni') {
-    for (let i = 0; i < 2; i++) { if (rnd() < 0.4) ekle(sec(mamul), 1 + Math.floor(rnd() * 2)); else ekle(sec(ham), 4 + Math.floor(rnd() * 5)); }
+    for (let i = 0; i < 2; i++) {
+      if (mamul.length && rnd() < 0.4) ekle(sec(mamul), 1 + Math.floor(rnd() * 2));
+      else ekle(sec(ham), 3 + Math.floor(rnd() * 4));
+    }
     if (kad >= 1 && !acilZorla && rnd() < 0.35) { buyuk = true; for (const k in istek) istek[k] *= 2; }
   } else if (sinif === 'dunya') {
-    ekle(sec(mamul), 2 + Math.floor(rnd() * (2 + kad)));
-    if (rnd() < 0.5) ekle(sec(ham), 3 + Math.floor(rnd() * 4));
+    if (mamul.length) {
+      ekle(sec(mamul), 1 + Math.floor(rnd() * (2 + kad)));
+      if (rnd() < 0.5) ekle(sec(ham), 3 + Math.floor(rnd() * 4));
+    } else {
+      ekle(sec(ham), 3 + Math.floor(rnd() * 4));
+      if (rnd() < 0.5) ekle(sec(ham), 2 + Math.floor(rnd() * 3));
+    }
   } else {
     ekle(sec(ham), 2 + Math.floor(rnd() * 3));
-    ekle(sec(mamul), 1 + Math.floor(rnd() * 2));
+    if (mamul.length) ekle(sec(mamul), 1 + Math.floor(rnd() * 2));
+    else ekle(sec(ham), 2 + Math.floor(rnd() * 3));
   }
   // ödünleşim profili: hepsi aynı anda iyi değil; itibar düşükse "para" seyrek gelir
   let profil        ;
@@ -422,6 +462,7 @@ export function kontratUret(d       , acilZorla = false)          {
 export function borcOde(d       , miktar        )          {
   miktar = Math.min(miktar, d.kredi, d.borc); if (miktar <= 0) return false;
   d.kredi -= miktar; d.borc -= miktar; d.taksitOdenen += miktar;
+  if (d.acilis && !d.acilis.bolge2 && d.taksitOdenen >= d.taksit) d.acilis.bolge2 = true;
   klimaksKontrol(d); return true;
 }
 function klimaksKontrol(d       ) { if (d.borc <= 0 && !d.klimaks) { d.borc = 0; d.klimaks = true; olaylar.push({ tur: 'klimaks' }); } }
@@ -433,12 +474,20 @@ export function krediCek(d       )          {
   d.genisleme++; d.klimaks = false; d.klimaksGoruldu = false;
   mesaj(`${BANKACI}: "Sizi yeniden aramızda görmek güzel."`, 'bilgi'); return true;
 }
+function likitDeger(d       )         {
+  let top = 0;
+  for (const [k, n] of Object.entries(d.depo)) if (n > 0) top += satisFiyat(d, k) * n;
+  for (const [k, n] of Object.entries(d.tohum)) if (n > 0) top += tohumSatisFiyat(d, k) * n;
+  return top;
+}
 export function kurtarmaGerekli(d       ) {
   const enUcuz = Math.min(...Object.keys(URUNLER).filter(k => urunAcik(d, k)).map(k => tohumFiyat(d, k)));
   const tohumVar = Object.values(d.tohum).some(n => n > 0);
   const ekili = tarlalar(d).some(t => t.urun);
   const depoVar = Object.values(d.depo).some(n => n > 0);
-  return d.kredi < enUcuz && !tohumVar && !ekili && !depoVar;
+  if (d.kredi < enUcuz && !tohumVar && !ekili && !depoVar) return true;
+  // Su kilitlenmesi: eritici yok, su bitti, hazır hasat yok ve tüm malı satsa bile eritici alamıyor
+  return d.su < 1 && sayi(d, 'eritici') === 0 && !tarlalar(d).some(hazir) && (d.kredi + likitDeger(d)) < YAPILAR.eritici.kredi;
 }
 export function tabanFonAl(d       )          {
   if (!kurtarmaGerekli(d) || d.fonSol === d.sol) return false;
@@ -477,6 +526,20 @@ function gorevKontrol(d       ) {
   d.kredi += g.odul; d.gorev++;
   olaylar.push({ tur: 'gorev', metin: g.metin, odul: g.odul });
   mesaj(`Görev tamam: ${g.metin} (+${g.odul} kredi)`, 'iyi');
+}
+
+function acilisKontrol(d       , offline         ) {
+  if (!d.acilis) { herSeyAcik(d); return; }
+  if (!d.acilis.insa && (d.acilis.hasat || d.su < suKap(d) * 0.42 || d.gorev >= 1 || sayi(d, 'eritici') > 0)) {
+    d.acilis.insa = true;
+    if (!offline) mesaj('Su azalıyor! İnşa sekmesi açıldı: buz kaynağına Buz Eritici kur.', 'bilgi');
+  }
+  if (!d.acilis.banka && (d.sol >= 2 || solKalanSn(d) < 90 || kurtarmaGerekli(d) || d.taksitOdenen > 0)) {
+    d.acilis.banka = true;
+    if (!offline) mesaj(`Banka sekmesi açıldı. ${BANKACI} taksit bekliyor.`, 'bilgi');
+  }
+  if (!d.acilis.firtina && (d.firtina.durum !== 'yok' || d.bitenArge.includes('cam'))) d.acilis.firtina = true;
+  if (!d.acilis.bolge2 && (d.merkezSv >= 2 || d.gorev >= 4 || d.taksitOdenen >= d.taksit || d.sol >= 2 || d.bolge2)) d.acilis.bolge2 = true;
 }
 
 // ---------- zaman adımı ----------
@@ -591,6 +654,7 @@ export function adim(d       , dt        , offline = false) {
   d.akis.su += (suNet / dt - d.akis.su) * a * 0.5;
   d.akis.enerji += (enNet / dt - d.akis.enerji) * a * 0.5;
   gorevKontrol(d);
+  acilisKontrol(d, offline);
   if (offline) return;
   // kontratlar
   for (const k of d.kontratlar) if (k.acil) k.kalan -= dt;

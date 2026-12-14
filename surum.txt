@@ -1,1 +1,1 @@
-5aea8f7 2026-12-14_15:17 — V2 ilk canlı deneme
+c48c21d 2026-12-14_16:14 — V3: kilitlenme duzeltmeleri, asamali acilis, Depo&Pazar

@@ -18,6 +18,7 @@ function yukle()        {
     if (k) {
       const x = JSON.parse(k)         ;
       if (x.surum === KAYIT_SURUM) {
+        if (!x.acilis) O.herSeyAcik(x);
         const gecen = (Date.now() - x.kayit) / 1000;
         if (gecen > 30) {
           const oz = O.offlineIlerle(x, gecen);
@@ -160,7 +161,12 @@ function yakinlas(f        , sx        , sy        ) {
 
 function dokun(wx        , wy        ) {
   const h = vurus(d, wx, wy); if (!h) return;
-  if (h.tur === 'kilit') { ac({ tur: 'terraform' }); return; }
+  if (h.tur === 'kontratRozet') { ac({ tur: 'kontrat' }); return; }
+  if (h.tur === 'kilit') {
+    if (!d.acilis || d.acilis.bolge2 || d.bolge2) ac({ tur: 'terraform' });
+    else toast('2. bölge daha sonra açılır — önce çiftliği büyüt ve ilk taksiti öde.', 'bilgi');
+    return;
+  }
   if (h.tur === 'bos') { secim.yapi = -1; return; }
   const s = h.s; secim.yapi = s.id;
   const T = YAPILAR[s.tip], ux = (s.x + T.w / 2) * K, uy = s.y * K;
@@ -203,7 +209,7 @@ function kare(simdi        ) {
 
 // Görsel test kancası: index.html#demo=<sn>&insa=1&ac=<ekran>&kam=<karoY>&yer=<tip>&tasi=<id>  (kayıt kullanılmaz)
 function demo(p                 )        {
-  const x = O.yeniDurum(); let s = 3; O.rastgeleAyarla(() => (s = (s * 16807) % 2147483647) / 2147483647);
+  const x = O.yeniDurum(); O.herSeyAcik(x); let s = 3; O.rastgeleAyarla(() => (s = (s * 16807) % 2147483647) / 2147483647);
   if (p.has('insa')) { // her yapı türünden birini kur (görsel test)
     x.kredi = 20000; x.merkezSv = 2; x.bitenArge.push('sera', 'batarya'); x.depo.lif = 10;
     const kur                              = [['eritici', BUZLAR[0].x, BUZLAR[0].y], ['panel', 10, 18], ['panel', 11, 18], ['silo', 1, 18],
@@ -229,22 +235,22 @@ function baslat() {
   const hp = new URLSearchParams(location.hash.slice(1));
   const demoMu = hp.has('demo');
   d = demoMu ? demo(hp) : yukle();
-  arayuzKur(d, () => { d = O.yeniDurum(); durumDegis(d); kaydet(); (window       ).oyun.d = d; yerIptal(); });
+  arayuzKur(d, () => { d = O.yeniDurum(); durumDegis(d); kaydet(); (window       ).oyun.d = d; yerIptal(); }, odakla);
   boyut();
   const m = d.yapilar.find(s => s.tip === 'merkez') ; odakla(m.x + 1.5, m.y + 2.5);
   window.addEventListener('resize', boyut);
   document.addEventListener('visibilitychange', () => { if (document.hidden) kaydet(); else son = performance.now(); });
   window.addEventListener('pagehide', kaydet);
-  (window       ).oyun = { get d() { return d; }, O, kam, ac, yer, K, YAPILAR, URUNLER, yerNeden: () => yerNeden(d), acikEkran, yerlestirBasla: (t         ) => yerlestirBasla(d, t), tasiBasla: (id        ) => tasiBasla(d, id) };
+  (window       ).oyun = { get d() { return d; }, O, kam, ac, vurus: (wx        , wy        ) => vurus(d, wx, wy), yer, K, YAPILAR, URUNLER, yerNeden: () => yerNeden(d), acikEkran, yerlestirBasla: (t         ) => yerlestirBasla(d, t), tasiBasla: (id        ) => tasiBasla(d, id) };
   if (demoMu) {
     if (hp.get('kam')) odakla(GENIS_ORTA, +hp.get('kam') );
     if (hp.get('yer')) yerlestirBasla(d, hp.get('yer')           );
     if (hp.get('tasi')) tasiBasla(d, +hp.get('tasi') );
     if (hp.get('ac')) { const a = hp.get('ac') ; ac((a.startsWith('tarla') ? { tur: 'tarla', id: +a.slice(5) } : a.startsWith('yapi') ? { tur: 'yapi', id: +a.slice(4) } : { tur: a })       ); }
     window.removeEventListener('pagehide', kaydet);
-  } else if (d.t < 1) setTimeout(() => tamEkran('Mars, Ares Vadisi', `<p>Galaktik Kredi Birliği sana bu araziyi <b>5.000 ₵ borçla</b> sattı. Her sol (6 dk) en az <b>200 ₵</b> taksit bekliyorlar.</p>
-    <p>Elinde yalnız Merkez ve iki tarla var. Önce <b>buz kaynağına bir eritici</b> kur: su olmadan hiçbir şey büyümez.</p>
-    <p><small>Tarlalarda parmağını sürükleyerek toplu ek/hasat yap. Bir yapıya uzun basarak taşı.</small></p>`, 'Başla'), 200);
+  } else if (d.t < 1) setTimeout(() => tamEkran('Mars, Ares Vadisi', `<p>Galaktik Kredi Birliği sana bu araziyi <b>5.000 ₵ borçla</b> sattı.</p>
+    <p>İlk iş: boş tarlaya dokunup <b>Mısır ek</b>. Su, enerji ve yeni yapılar adım adım açılacak.</p>
+    <p><small>Tarlalarda sürükleyerek toplu ek/hasat yap; bir yapıya uzun basarak taşı.</small></p>`, 'Başla'), 200);
   requestAnimationFrame(kare);
 }
 const GENIS_ORTA = DUNYA.w / K / 2;

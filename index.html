@@ -11,23 +11,26 @@
   html, body { margin:0; height:100%; overflow:hidden; background:#7a3018; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:#1d2b2c; user-select:none; touch-action:none; }
   #tuval { position:fixed; inset:0; display:block; }
   /* üst gösterge */
-  #ust { position:fixed; top:0; left:0; right:0; padding: calc(env(safe-area-inset-top) + 8px) 8px 0; pointer-events:none; }
-  .hap-sira { display:flex; gap:6px; justify-content:space-between; }
-  .hap { flex:1; background:var(--krem); border:3px solid var(--koyu); border-radius:16px; padding:3px 6px; font-weight:800; font-size:14px; display:flex; align-items:center; gap:4px; box-shadow:0 3px 0 rgba(20,40,40,.45); white-space:nowrap; min-width:0; }
-  .hap .i { font-size:15px; } .hap span:last-child { overflow:hidden; text-overflow:ellipsis; }
+  #ust { position:fixed; top:0; left:0; right:0; padding: calc(env(safe-area-inset-top) + 8px) 6px 0; pointer-events:none; }
+  .hap-sira { display:flex; gap:4px; justify-content:space-between; }
+  .hap { flex:1 1 auto; background:var(--krem); border:2.5px solid var(--koyu); border-radius:14px; padding:3px 5px; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; gap:3px; box-shadow:0 3px 0 rgba(20,40,40,.45); white-space:nowrap; min-width:0; }
+  .hap .i { font-size:14px; flex-shrink:0; } .hap span:last-child { white-space:nowrap; }
   .hap.borc { position:relative; overflow:hidden; color:#8b2c1a; }
+  .hap.uyari-hap { border-color:#d8452f; background:#fff0ec; animation: nabiz 1.1s infinite; }
   #borcCubuk { position:absolute; left:0; bottom:0; height:4px; background:#3fae5a; }
-  #solBar { margin:6px auto 0; width:max-content; max-width:100%; background:rgba(20,60,64,.82); color:#f3fbf8; font-weight:700; font-size:13px; padding:3px 12px; border-radius:12px; }
+  #gorev { margin:6px auto 0; width:max-content; max-width:96%; background:rgba(20,60,64,.9); color:#f6fbf8; border:2px solid #7fd36b; font-weight:700; font-size:13px; padding:5px 12px; border-radius:14px; box-shadow:0 2px 6px rgba(0,0,0,.3); pointer-events:auto; cursor:pointer; text-align:center; }
+  #gorev:active { transform:scale(.97); }
   #firtina { display:none; margin:6px auto 0; max-width:96%; text-align:center; font-weight:800; font-size:14px; padding:6px 10px; border-radius:12px; color:#fff; }
   #firtina.uyari { display:block; background:#c8531f; animation: nabiz 1s infinite; }
   #firtina.aktif { display:block; background:#8b2c1a; }
   @keyframes nabiz { 50% { transform:scale(1.04); } }
-  #hasatTum { position:fixed; left:50%; transform:translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 92px); pointer-events:auto; }
+  #hasatTum { position:fixed; left:50%; transform:translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 86px); pointer-events:auto; }
   /* alt bar */
-  #altbar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:space-around; padding: 6px 6px calc(env(safe-area-inset-bottom) + 8px); }
-  #altbar button { position:relative; width:19%; max-width:86px; aspect-ratio:1/1; border-radius:20px; border:3px solid var(--koyu); background:var(--krem); box-shadow:0 4px 0 rgba(20,40,40,.5); font-weight:800; font-size:12px; color:var(--koyu); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:0; }
-  #altbar button .e { font-size:26px; line-height:1; }
+  #altbar { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:6px; padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px); }
+  #altbar button { position:relative; flex:1 1 0; min-width:0; max-width:84px; height:60px; border-radius:16px; border:3px solid var(--koyu); background:var(--krem); box-shadow:0 4px 0 rgba(20,40,40,.5); font-weight:800; font-size:11px; line-height:1.1; color:var(--koyu); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:2px; white-space:nowrap; }
+  #altbar button .e { font-size:23px; line-height:1; }
   #altbar button:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(20,40,40,.5); }
+  .sol-etiket { position:absolute; top:-19px; left:50%; transform:translateX(-50%); background:rgba(20,60,64,.92); color:#f3fbf8; font-size:10px; font-weight:800; padding:1px 6px; border-radius:8px; border:1.5px solid #fff; white-space:nowrap; pointer-events:none; }
   .roz { position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; border-radius:11px; background:#3fae5a; color:#fff; border:2px solid #fff; font-size:12px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
   #rozBanka { background:#d8452f; }
   /* sayfa */
@@ -87,15 +90,15 @@
     <div class="hap"><span class="i">💧</span><span id="su">0</span></div>
     <div class="hap"><span class="i">⚡</span><span id="enerji">0</span></div>
   </div>
-  <div id="solBar"><span id="sol"></span></div>
+  <div id="gorev" style="display:none"></div>
   <div id="firtina"></div>
 </div>
 <button id="hasatTum" class="btn yesil" style="display:none"></button>
 <div id="altbar">
   <button data-ac="kontrat"><span class="e">🚀</span>Kontrat<span class="roz" id="rozKontrat" style="display:none"></span></button>
-  <button data-ac="silo"><span class="e">🌾</span>Silo</button>
-  <button data-ac="tuccar"><span class="e">🛒</span>Tüccar</button>
-  <button data-ac="banka"><span class="e">🏦</span>Banka<span class="roz" id="rozBanka" style="display:none">!</span></button>
+  <button data-ac="insa"><span class="e">🏗</span>İnşa</button>
+  <button data-ac="silo"><span class="e">🌾</span>Depo</button>
+  <button data-ac="banka"><span class="sol-etiket" id="sol"></span><span class="e">🏦</span>Banka<span class="roz" id="rozBanka" style="display:none">!</span></button>
   <button data-ac="ayar"><span class="e">⚙</span>Ayar</button>
 </div>
 <div id="toastlar"></div>
